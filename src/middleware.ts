@@ -25,7 +25,10 @@ export async function middleware(request: NextRequest) {
 
     if (!profile?.is_active) return response;
 
-    const redirect = NextResponse.redirect(new URL(ROLE_HOME[profile.role], request.url));
+    const role: unknown = profile.role;
+    if (typeof role !== "string" || !Object.hasOwn(ROLE_HOME, role)) return response;
+
+    const redirect = NextResponse.redirect(new URL(ROLE_HOME[role as keyof typeof ROLE_HOME], request.url));
     for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
     redirect.headers.set("Cache-Control", "private, no-store");
     return redirect;
