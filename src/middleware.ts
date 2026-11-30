@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
+import { ROLE_HOME } from "@/lib/roleMeta";
 
 const ROLE_PREFIXES: Record<string, string[]> = {
   "/customer": ["customer", "admin", "super_admin"],
@@ -11,6 +12,24 @@ const ROLE_PREFIXES: Record<string, string[]> = {
 export async function middleware(request: NextRequest) {
   const { response, user, supabase } = await updateSession(request);
   const pathname = request.nextUrl.pathname;
+
+  if (pathname === "/") {
+    response.headers.set("Cache-Control", "private, no-store");
+    if (!user) return response;
+
+    const { data: profile } = await supabase
+      .from("users")
+      .select("role, is_active")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (!profile?.is_active) return response;
+
+    const redirect = NextResponse.redirect(new URL(ROLE_HOME[profile.role], request.url));
+    for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
+    redirect.headers.set("Cache-Control", "private, no-store");
+    return redirect;
+  }
 
   const matchedPrefix = Object.keys(ROLE_PREFIXES).find((prefix) =>
     pathname.startsWith(prefix)
@@ -70,6 +89,7 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/",
     "/customer/:path*",
     "/technician/:path*",
     "/admin/:path*",
